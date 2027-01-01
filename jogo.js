@@ -2,7 +2,9 @@ const app = document.getElementById('app');
 const LETRAS = 'ABCDE';
 const SETA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg>';
 const VISTO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
+const POR_RONDA = 10;
 let ronda = null;
+let jogador = null;
 
 function baralhar(lista) {
   const a = [...lista];
@@ -44,6 +46,10 @@ function roda({ classe = '', traco = '#221f4b', destaque = null } = {}) {
     <g stroke-width="6.5">${icones}</g></svg>`;
 }
 
+function seguro(t) {
+  return String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 function mostrar(html, jogando, cor) {
   document.body.classList.toggle('jogando', !!jogando);
   document.body.style.setProperty('--cor', cor || '#f8cb3f');
@@ -56,38 +62,89 @@ function ir(destino) {
   if (location.hash === destino) navegar(); else location.hash = destino;
 }
 
+function barra(destino, texto, direita = '') {
+  return `<div class="barra"><button class="voltar" data-ir="${destino}">${SETA}${texto}</button><span class="conta">${direita}</span></div>`;
+}
+
 function inicio() {
+  jogador = null;
   mostrar(`<section class="tela inicio">${roda({ classe: 'roda' })}
-    <div><h1>Roda do Saber</h1><p>Cinco respostas. Uma é sempre maluca.</p></div>
-    <button class="jogar" data-ir="#temas">Jogar</button></section>`);
+    <div><h1>Roda do Saber</h1><p class="edicao">${EDICAO.nome}</p></div>
+    <button class="jogar" data-ir="#quem">Jogar</button>
+    <button class="discreto" data-ir="#estatisticas">Estatísticas</button></section>`);
+}
+
+// Entrada: o email fica guardado no aparelho; o nome é pedido sempre que se começa.
+function pedirEmail() {
+  mostrar(`<section class="tela escolha">${barra('#inicio', 'Início')}
+    <form class="entrada" novalidate>
+      <h1><label for="email">Qual é o seu email?</label></h1>
+      <input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="120" value="${seguro(Dados.email())}">
+      <p class="erro" role="alert"></p>
+      <p class="nota">Se for uma criança a jogar, use o email de um adulto da família. ${EDICAO.planilha ? 'O email, o nome e as respostas vão para a planilha de quem organiza o jogo.' : 'O email, o nome e as respostas ficam guardados só neste aparelho.'}</p>
+      <button class="jogar">Continuar</button>
+    </form></section>`);
+  const campo = app.querySelector('input');
+  campo.focus({ preventScroll: true });
+  app.querySelector('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const email = campo.value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      app.querySelector('.erro').textContent = 'Confira o email. Falta alguma parte, como @ ou .com.';
+      return campo.focus();
+    }
+    Dados.guardarEmail(email);
+    ir('#quem');
+  });
+}
+
+function pedirNome() {
+  if (!Dados.email()) return ir('#email');
+  const nomes = Dados.nomes();
+  mostrar(`<section class="tela escolha">${barra('#inicio', 'Início')}
+    <form class="entrada" novalidate>
+      <h1><label for="nome">Quem vai jogar?</label></h1>
+      ${nomes.length ? `<div class="nomes">${nomes.map((n) => `<button type="button" class="aleatorio">${seguro(n)}</button>`).join('')}</div><p>Ou escreva outro nome:</p>` : ''}
+      <input id="nome" autocomplete="off" autocapitalize="words" maxlength="30">
+      <p class="erro" role="alert"></p>
+      <button class="jogar">Começar</button>
+      <p class="nota">Email: ${seguro(Dados.email())} <button type="button" class="ligacao" data-ir="#email">Trocar</button></p>
+    </form></section>`);
+  const entrar = (nome) => { jogador = Dados.guardarNome(nome); ir('#temas'); };
+  app.querySelectorAll('.nomes button').forEach((b, i) => b.addEventListener('click', () => entrar(nomes[i])));
+  const campo = app.querySelector('input');
+  if (!nomes.length) campo.focus({ preventScroll: true });
+  app.querySelector('form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const nome = campo.value.trim().replace(/\s+/g, ' ');
+    if (!nome) { app.querySelector('.erro').textContent = 'Escreva o nome de quem vai jogar.'; return campo.focus(); }
+    entrar(nome);
+  });
 }
 
 function escolha() {
-  mostrar(`<section class="tela escolha">
-    <div class="barra"><button class="voltar" data-ir="#inicio">${SETA}Início</button></div>
+  mostrar(`<section class="tela escolha">${barra('#quem', 'Jogador', seguro(jogador))}
     <h1>O que vamos jogar?</h1>
     <button class="aleatorio" data-ir="#jogar-todos">${roda()}<span>Aleatório</span></button>
     <div class="temas">${TEMAS.map((t) => `<button class="tema" style="--cor:${t.cor}" data-ir="#jogar-${t.id}">${icone(t)}<span>${t.nome}</span></button>`).join('')}</div>
   </section>`);
 }
 
+// Dez cartões por ronda, começando pelos que esta pessoa viu menos vezes.
 function comecar(id) {
-  const cartoes = id === 'todos' ? CARTOES : CARTOES.filter((c) => c.t === id);
-  ronda = { id, cartoes: baralhar(cartoes), i: 0 };
+  const vistos = Dados.vistos(jogador);
+  const cartoes = baralhar(id === 'todos' ? CARTOES : CARTOES.filter((c) => c.t === id))
+    .sort((a, b) => (vistos[a.id] || 0) - (vistos[b.id] || 0)).slice(0, POR_RONDA);
+  ronda = { id, codigo: Dados.codigo(), cartoes: baralhar(cartoes), i: 0, respostas: [] };
   cartao();
-}
-
-function barraJogo(conta) {
-  return `<div class="barra"><button class="voltar" data-ir="#temas">${SETA}Temas</button><span class="conta">${conta}</span></div>`;
 }
 
 function cartao() {
   const c = ronda.cartoes[ronda.i];
-  if (!c) return fim();
+  if (!c) return balanco();
   const tema = TEMAS.find((t) => t.id === c.t);
   const opcoes = baralhar([c.c, ...c.o]);
-  const conta = ronda.id === 'todos' ? '' : `${ronda.i + 1} de ${ronda.cartoes.length}`;
-  mostrar(`<section class="tela jogo">${barraJogo(conta)}
+  mostrar(`<section class="tela jogo">${barra('#temas', 'Temas', `${ronda.i + 1} de ${ronda.cartoes.length}`)}
     <article class="cartao">${roda({ classe: 'marca', traco: '#dcdbe8', destaque: tema.id })}
       <p class="nome">${tema.nome}</p>
       <h1 class="pergunta" tabindex="-1"><span>${c.p}</span></h1>
@@ -99,6 +156,12 @@ function cartao() {
 
 function responder(c, opcoes, escolhida) {
   const acertou = opcoes[escolhida] === c.c;
+  ronda.respostas.push({ c, acertou });
+  Dados.registar({
+    ronda: ronda.codigo, nome: jogador, modo: ronda.id === 'todos' ? 'Aleatório' : 'Tema',
+    tema: TEMAS.find((t) => t.id === c.t).nome, cartao: c.id, pergunta: c.p,
+    resposta: opcoes[escolhida], certa: c.c, acertou
+  });
   app.querySelectorAll('.opcao').forEach((b, i) => {
     b.disabled = true;
     if (opcoes[i] === c.c) {
@@ -107,29 +170,77 @@ function responder(c, opcoes, escolhida) {
     } else if (i === escolhida) b.classList.add('escolhida');
   });
   if (acertou) app.querySelector('.marca').classList.add('gira');
+  const ultimo = ronda.i + 1 === ronda.cartoes.length;
   const painel = document.createElement('div');
   painel.className = 'resposta';
   painel.innerHTML = `<h2 tabindex="-1">${acertou ? 'Você acertou!' : 'Você errou!'}</h2>
     ${acertou ? '' : `<p>A resposta certa é <strong>${c.c}</strong>.</p>`}<p>${c.e}</p>
-    <button class="proximo">Próximo cartão</button>`;
+    <button class="proximo">${ultimo ? 'Ver o resultado' : 'Próximo cartão'}</button>`;
   app.querySelector('.jogo').append(painel);
   painel.querySelector('.proximo').addEventListener('click', () => { ronda.i++; cartao(); });
   painel.querySelector('h2').focus({ preventScroll: true });
 }
 
-function fim() {
-  const tema = TEMAS.find((t) => t.id === ronda.id);
-  mostrar(`<section class="tela fim">${barraJogo('')}
-    <div class="meio">${roda({ classe: 'roda gira' })}<h1>Você viu todos os cartões${tema ? ' deste tema' : ''}!</h1></div>
-    <button class="proximo" data-ir="#temas">Escolher outro tema</button>
-    <button class="proximo" data-ir="#jogar-${ronda.id}">Jogar de novo</button></section>`, true, tema ? tema.cor : '#f8cb3f');
+function balanco() {
+  const r = ronda.respostas;
+  const certas = r.filter((x) => x.acertou).length;
+  const erros = r.filter((x) => !x.acertou);
+  Dados.enviar();
+  mostrar(`<section class="tela fim">
+    <h1 tabindex="-1">Fim da rodada, ${seguro(jogador)}!</h1>
+    <div class="placar"><p><b>${certas}</b>${certas === 1 ? 'acerto' : 'acertos'}</p><p><b>${erros.length}</b>${erros.length === 1 ? 'erro' : 'erros'}</p></div>
+    <div class="pontos" aria-hidden="true">${r.map((x) => `<i style="--cor:${TEMAS.find((t) => t.id === x.c.t).cor}" class="${x.acertou ? 'sim' : ''}">${x.acertou ? VISTO : ''}</i>`).join('')}</div>
+    ${erros.length ? `<h2>Para rever</h2><ul class="rever">${erros.map(({ c }) => `<li style="--cor:${TEMAS.find((t) => t.id === c.t).cor}"><span>${c.p}</span><strong>${c.c}</strong></li>`).join('')}</ul>` : '<p class="tudo">Você acertou todas!</p>'}
+    <div class="decidir"><h2>Quer jogar de novo?</h2>
+      <button class="jogar" data-ir="#jogar-${ronda.id}">Recomeçar</button>
+      <div class="par"><button class="proximo" data-ir="#temas">Outro tema</button><button class="proximo" data-ir="#inicio">Sair</button></div></div>
+  </section>`);
+  app.querySelector('h1').focus({ preventScroll: true });
+}
+
+// Resumo para os adultos: por pessoa, acertos em cada tema e cartões com mais erros.
+function estatisticas() {
+  const todas = Dados.respostas();
+  const pessoas = [...new Set(todas.map((r) => r.nome))];
+  const blocos = pessoas.map((nome) => {
+    const r = todas.filter((x) => x.nome === nome);
+    const temas = TEMAS.map((t) => {
+      const d = r.filter((x) => x.tema === t.nome);
+      return { ...t, n: d.length, ok: d.filter((x) => x.acertou).length };
+    }).filter((t) => t.n).sort((a, b) => a.ok / a.n - b.ok / b.n);
+    const falhas = {};
+    r.filter((x) => !x.acertou).forEach((x) => { (falhas[x.cartao] ||= { p: x.pergunta, n: 0 }).n++; });
+    const piores = Object.values(falhas).sort((a, b) => b.n - a.n).slice(0, 5);
+    return `<article class="pessoa"><h2>${seguro(nome)}</h2><p>${new Set(r.map((x) => x.ronda)).size} rodadas, ${r.filter((x) => x.acertou).length} acertos em ${r.length} respostas</p>
+      <ul class="barras">${temas.map((t) => `<li><span>${t.nome}</span><span>${t.ok} de ${t.n}</span><div><i style="width:${Math.round(100 * t.ok / t.n)}%;background:${t.cor}"></i></div></li>`).join('')}</ul>
+      ${piores.length ? `<h3>Cartões com mais erros</h3><ul class="lista">${piores.map((f) => `<li>${seguro(f.p)} (${f.n}×)</li>`).join('')}</ul>` : ''}</article>`;
+  }).join('');
+  mostrar(`<section class="tela escolha">${barra('#inicio', 'Início')}<h1>Estatísticas</h1>
+    ${blocos || '<p>Ainda não há respostas neste aparelho. Jogue uma rodada e volte aqui.</p>'}
+    ${blocos ? '<button class="proximo copiar">Copiar tudo para o Excel</button><button class="discreto apagar">Apagar os dados deste aparelho</button>' : ''}</section>`);
+  app.querySelector('.copiar')?.addEventListener('click', async (e) => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(Dados.tabela()); b.textContent = 'Copiado. Cole numa planilha.'; }
+    catch { b.textContent = 'Não foi possível copiar neste navegador.'; }
+  });
+  let confirmar = false;
+  app.querySelector('.apagar')?.addEventListener('click', (e) => {
+    if (!confirmar) { confirmar = true; e.currentTarget.textContent = 'Toque de novo para apagar tudo'; return; }
+    Dados.apagar();
+    estatisticas();
+  });
 }
 
 function navegar() {
   const h = location.hash.slice(1);
   const id = h.startsWith('jogar-') ? h.slice(6) : '';
-  if (id === 'todos' || TEMAS.some((t) => t.id === id)) comecar(id);
+  const valido = id === 'todos' || TEMAS.some((t) => t.id === id);
+  if ((h === 'temas' || valido) && !jogador) return ir('#quem');
+  if (valido) comecar(id);
   else if (h === 'temas') escolha();
+  else if (h === 'quem') pedirNome();
+  else if (h === 'email') pedirEmail();
+  else if (h === 'estatisticas') estatisticas();
   else inicio();
 }
 
@@ -138,4 +249,5 @@ app.addEventListener('click', (e) => {
   if (b) ir(b.dataset.ir);
 });
 window.addEventListener('hashchange', navegar);
+Dados.enviar();
 navegar();
