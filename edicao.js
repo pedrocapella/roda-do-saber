@@ -3,6 +3,6 @@ const EDICOES = [
   { id: '5-6', nome: '5.º e 6.º ano' }
 ];
 
-// Repositório privado onde ficam as respostas. A chave de acesso nunca vai aqui:
-// é colada em cada aparelho, na página Estatísticas.
-const REPOSITORIO = 'pedrocapella/roda-do-saber-dados';
+// Endereço que recebe as respostas e as grava no arquivo da família.
+// Vazio: as respostas esperam no aparelho e seguem quando houver endereço.
+const ARQUIVO = '';

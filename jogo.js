@@ -74,8 +74,7 @@ function inicio() {
     <h1>Roda do Saber</h1>
     <div class="edicoes">${EDICOES.map((e) => CARTOES[e.id].length
       ? `<button class="jogar" data-edicao="${e.id}">${e.nome}</button>`
-      : `<button class="jogar" disabled>${e.nome}<small>Em breve</small></button>`).join('')}</div>
-    <button class="discreto" data-ir="#estatisticas">Estatísticas</button></section>`);
+      : `<button class="jogar" disabled>${e.nome}<small>Em breve</small></button>`).join('')}</div></section>`);
   app.querySelectorAll('[data-edicao]').forEach((b) => b.addEventListener('click', () => {
     edicao = EDICOES.find((e) => e.id === b.dataset.edicao);
     ir('#quem');
@@ -89,7 +88,7 @@ function pedirEmail() {
       <h1><label for="email">Qual é o seu email?</label></h1>
       <input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="120" value="${seguro(Dados.email())}">
       <p class="erro" role="alert"></p>
-      <p class="nota">Se for uma criança a jogar, use o email de um adulto da família. ${Dados.ligado() ? 'O email, o nome e as respostas vão para um arquivo privado de quem organiza o jogo.' : 'O email, o nome e as respostas ficam guardados só neste aparelho.'}</p>
+      <p class="nota">Se for uma criança a jogar, use o email de um adulto da família. O email, o nome e as respostas vão para um arquivo privado da família.</p>
       <button class="jogar">Continuar</button>
     </form></section>`);
   const campo = app.querySelector('input');
@@ -194,7 +193,7 @@ function balanco() {
   const r = ronda.respostas;
   const certas = r.filter((x) => x.acertou).length;
   const erros = r.filter((x) => !x.acertou);
-  Dados.enviar().catch(() => {});
+  Dados.enviar();
   mostrar(`<section class="tela fim">
     <h1 tabindex="-1">Fim da rodada, ${seguro(jogador)}!</h1>
     <div class="placar"><p><b>${certas}</b>${certas === 1 ? 'acerto' : 'acertos'}</p><p><b>${erros.length}</b>${erros.length === 1 ? 'erro' : 'erros'}</p></div>
@@ -207,93 +206,6 @@ function balanco() {
   app.querySelector('h1').focus({ preventScroll: true });
 }
 
-// Resumo para os adultos: por pessoa, acertos em cada tema e cartões com mais erros.
-function resumo(todas) {
-  const grupos = {};
-  todas.forEach((r) => (grupos[r.nome + '|' + r.edicao] ||= []).push(r));
-  return Object.values(grupos).map((r) => {
-    const temas = TEMAS.map((t) => {
-      const d = r.filter((x) => x.tema === t.nome);
-      return { ...t, n: d.length, ok: d.filter((x) => x.acertou).length };
-    }).filter((t) => t.n).sort((a, b) => a.ok / a.n - b.ok / b.n);
-    const falhas = {};
-    r.filter((x) => !x.acertou).forEach((x) => { (falhas[x.cartao] ||= { p: x.pergunta, n: 0 }).n++; });
-    const piores = Object.values(falhas).sort((a, b) => b.n - a.n).slice(0, 5);
-    const rodadas = new Set(r.map((x) => x.ronda)).size;
-    return `<article class="pessoa"><h2>${seguro(r[0].nome)}</h2><p>${seguro(r[0].edicao)}. ${rodadas} ${rodadas === 1 ? 'rodada' : 'rodadas'}, ${r.filter((x) => x.acertou).length} acertos em ${r.length} respostas.</p>
-      <ul class="barras">${temas.map((t) => `<li><span>${t.nome}</span><span>${t.ok} de ${t.n}</span><div><i style="width:${Math.round(100 * t.ok / t.n)}%;background:${t.cor}"></i></div></li>`).join('')}</ul>
-      ${piores.length ? `<h3>Cartões com mais erros</h3><ul class="lista">${piores.map((f) => `<li>${seguro(f.p)} (${f.n}×)</li>`).join('')}</ul>` : ''}</article>`;
-  }).join('');
-}
-
-async function estatisticas() {
-  const ligado = Dados.ligado();
-  const pagina = (estado, linhas) => {
-    mostrar(`<section class="tela escolha">${barra('#inicio', 'Início')}<h1>Estatísticas</h1>
-      <p class="nota estado">${estado}</p>
-      ${linhas ? resumo(linhas) || '<p>Ainda não há respostas. Jogue uma rodada e volte aqui.</p>' : ''}
-      ${linhas?.length ? '<button class="proximo copiar">Copiar tudo para o Excel</button>' : ''}
-      <button class="proximo" data-ir="#github">${ligado ? 'Ligação ao GitHub' : 'Ligar este aparelho ao GitHub'}</button>
-      <button class="discreto apagar">Apagar os dados deste aparelho</button></section>`);
-    app.querySelector('.copiar')?.addEventListener('click', async (e) => {
-      const b = e.currentTarget;
-      try { await navigator.clipboard.writeText(Dados.tabela(linhas)); b.textContent = 'Copiado. Cole numa planilha.'; }
-      catch { b.textContent = 'Não foi possível copiar neste navegador.'; }
-    });
-    let confirmar = false;
-    app.querySelector('.apagar').addEventListener('click', (e) => {
-      if (!confirmar) { confirmar = true; e.currentTarget.textContent = 'Toque de novo para apagar tudo'; return; }
-      Dados.apagar();
-      estatisticas();
-    });
-  };
-  if (!ligado) return pagina('Só as respostas dadas neste aparelho. Ligue ao GitHub para juntar as de todos.', Dados.respostas());
-  pagina('A ler as respostas no GitHub…');
-  let estado, linhas;
-  try {
-    linhas = await Dados.todas();
-    estado = 'Respostas de todos os aparelhos ligados, guardadas no GitHub.';
-  } catch (e) {
-    linhas = Dados.respostas();
-    estado = [401, 403, 404].includes(e.status)
-      ? 'O GitHub recusou a chave deste aparelho. Pode ter expirado: ligue de novo. Por agora, só as respostas daqui.'
-      : 'Sem ligação ao GitHub neste momento. Por agora, só as respostas deste aparelho.';
-  }
-  if (location.hash === '#estatisticas') pagina(estado, linhas);
-}
-
-// Liga o aparelho ao repositório privado. A chave fica só no aparelho.
-function ligarGithub() {
-  mostrar(`<section class="tela escolha">${barra('#estatisticas', 'Estatísticas')}
-    <form class="entrada" novalidate>
-      <h1><label for="chave">Ligar ao GitHub</label></h1>
-      <p>${Dados.ligado() ? 'Este aparelho já está ligado. Para trocar a chave, cole a nova.' : 'Para adultos. Cole a chave de acesso ao repositório privado das respostas. Ela fica só neste aparelho.'}</p>
-      <input id="chave" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="300">
-      <p class="erro" role="alert"></p>
-      <button class="jogar">Ligar</button>
-      ${Dados.ligado() ? '<button type="button" class="discreto desligar">Desligar este aparelho</button>' : ''}
-    </form></section>`);
-  const erro = app.querySelector('.erro');
-  app.querySelector('.desligar')?.addEventListener('click', () => { Dados.desligar(); ir('#estatisticas'); });
-  app.querySelector('form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const chave = app.querySelector('input').value.trim();
-    if (!/^[\w-]{20,}$/.test(chave)) { erro.textContent = 'Cole a chave completa. Ela começa por github_pat_.'; return; }
-    const b = e.currentTarget.querySelector('.jogar');
-    b.disabled = true;
-    try {
-      await Dados.ligar(chave);
-      ir('#estatisticas');
-    } catch (x) {
-      erro.textContent = x.status === 401 ? 'O GitHub não reconhece esta chave. Confira se copiou tudo.'
-        : x.status === 'publico' ? 'O repositório das respostas está público. Torne-o privado antes de ligar.'
-        : x.status ? 'A chave não dá acesso de escrita ao repositório das respostas.'
-        : 'Não consegui falar com o GitHub. Confira a internet e tente de novo.';
-      b.disabled = false;
-    }
-  });
-}
-
 function navegar() {
   const h = location.hash.slice(1);
   const id = h.startsWith('jogar-') ? h.slice(6) : '';
@@ -304,8 +216,6 @@ function navegar() {
   else if (h === 'temas') escolha();
   else if (h === 'quem') pedirNome();
   else if (h === 'email') pedirEmail();
-  else if (h === 'estatisticas') estatisticas();
-  else if (h === 'github') ligarGithub();
   else inicio();
 }
 
@@ -314,5 +224,5 @@ app.addEventListener('click', (e) => {
   if (b) ir(b.dataset.ir);
 });
 window.addEventListener('hashchange', navegar);
-Dados.enviar().catch(() => {});
+Dados.enviar();
 navegar();
