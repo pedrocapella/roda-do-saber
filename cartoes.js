@@ -1,5 +1,7 @@
 // id: código na planilha, t: tema, p: pergunta, c: resposta certa, o: outras opções, e: explicação
-const CARTOES = [
+// Uma lista por edição. Com a lista vazia, a edição aparece na capa como "Em breve".
+const CARTOES = {
+'3-4': [
 {"id": "VT-001", "t": "VT", "p": "Um século tem quantos anos?", "c": "100", "o": ["Tantos como os pelos de um gato", "365", "50", "12"], "e": "Um século são 100 anos. Uma década são 10 e um milénio são 1000."},
 {"id": "VT-002", "t": "VT", "p": "Numa data, o que significa «a.C.»?", "c": "Antes de Cristo", "o": ["Livro antigo", "Ano civil", "Atum com cebola", "Alto comando"], "e": "Usa-se para datas anteriores ao nascimento de Cristo."},
 {"id": "VT-003", "t": "VT", "p": "Qual destes é um vestígio do passado?", "c": "Uma ponte romana", "o": ["Um telemóvel acabado de comprar", "Um semáforo novo", "A previsão do tempo para amanhã", "Um dinossauro a pagar portagem"], "e": "Construções antigas ajudam-nos a saber como se vivia noutros tempos."},
@@ -80,4 +82,6 @@ const CARTOES = [
 {"id": "AC-008", "t": "AC", "p": "O que se põe no ecoponto azul?", "c": "Papel e cartão", "o": ["Pilhas", "Restos de comida", "Irmãos barulhentos", "Garrafas de vidro"], "e": "O verde é para o vidro e o amarelo para plástico e metal."},
 {"id": "AC-009", "t": "AC", "p": "O que é poupar?", "c": "Guardar parte do dinheiro para mais tarde", "o": ["Comprar o que está na moda", "Gastar tudo hoje", "Semear moedas no jardim", "Pedir emprestado"], "e": "Poupar ajuda a comprar algo maior ou a resolver um imprevisto."},
 {"id": "AC-010", "t": "AC", "p": "O que é um algoritmo?", "c": "Uma lista de passos por ordem", "o": ["Um bicho que come pilhas", "O ecrã do tablet", "A palavra-passe do professor", "Um vírus de computador"], "e": "Uma receita de bolo também é um algoritmo."}
-];
+],
+'5-6': []
+};

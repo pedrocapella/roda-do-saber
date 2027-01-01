@@ -1,12 +1,12 @@
 # Roda do Saber
 
-Jogo de perguntas para celular. Edição 3.º e 4.º ano: 80 cartões em 8 temas, em rodadas de 10.
+Jogo de perguntas para celular. Edições por ano, escolhidas na capa. Rodadas de 10 cartões, em 8 temas.
 
-Abre com o `index.html`, sem instalação nem servidor. Email, nome e respostas ficam no aparelho de quem joga; se `edicao.js` tiver o endereço de uma planilha, vão também para ela.
+Abre com o `index.html`, sem instalação nem servidor. Email, nome e respostas ficam no aparelho de quem joga. Num aparelho ligado com uma chave de acesso, vão também para um repositório privado. Nunca guardar chaves ou respostas neste repositório, que é público.
 
-- `cartoes.js`: as perguntas
+- `cartoes.js`: as perguntas de cada edição
 - `temas.js`: nomes, cores e ícones dos temas
-- `edicao.js`: nome da edição e ligação à planilha
+- `edicao.js`: lista de edições e nome do repositório das respostas
 - `dados.js`: registro das respostas
 - `jogo.js` e `estilo.css`: funcionamento e aparência
 

@@ -18,7 +18,6 @@ svg { display: block; }
 .inicio { align-items: center; justify-content: center; gap: 28px; text-align: center; color: var(--papel); }
 .inicio .roda { width: min(82vw, 46vh, 400px); animation: entra .7s cubic-bezier(.2, .9, .3, 1); }
 .inicio h1 { font: 400 clamp(44px, 14vw, 68px)/1 "Lilita One", Verdana, sans-serif; text-wrap: balance; }
-.inicio p { margin-top: 10px; font-size: 19px; }
 .jogar { width: 100%; max-width: 340px; min-height: 72px; border-radius: 20px; background: var(--sol); color: var(--tinta); font: 400 32px/1 "Lilita One", Verdana, sans-serif; box-shadow: 0 6px 0 #b98a06; }
 .jogar:active, .proximo:active { transform: translateY(4px); box-shadow: none; }
 
@@ -64,7 +63,11 @@ body.jogando { background: var(--cor); }
 .proximo { min-height: 56px; margin-top: 4px; border-radius: 16px; background: var(--papel); color: var(--tinta); font-weight: 700; font-size: 20px; }
 
 /* entrada */
-.edicao { font-weight: 700; }
+.edicoes { width: 100%; max-width: 340px; display: grid; gap: 16px; }
+.edicoes .jogar { font-size: 28px; }
+.jogar:disabled { cursor: default; }
+.edicoes .jogar:disabled { background: #3a3670; color: var(--papel); box-shadow: none; transform: none; }
+.jogar small { display: block; font: 400 16px/1.3 Andika, Verdana, sans-serif; margin-top: 4px; }
 .discreto, .ligacao { background: none; color: inherit; text-decoration: underline; text-underline-offset: 4px; min-height: 44px; font-size: 16px; padding: 0 8px; }
 .entrada { display: flex; flex-direction: column; gap: 14px; flex: 1; }
 .entrada input { width: 100%; min-height: 60px; padding: 0 16px; border: 3px solid var(--papel); border-radius: 16px; font: inherit; font-size: 20px; color: var(--tinta); background: var(--papel); }
