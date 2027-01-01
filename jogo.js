@@ -88,7 +88,7 @@ function pedirEmail() {
       <h1><label for="email">Qual é o seu email?</label></h1>
       <input id="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="120" value="${seguro(Dados.email())}">
       <p class="erro" role="alert"></p>
-      <p class="nota">Se for uma criança a jogar, use o email de um adulto da família. O email, o nome e as respostas vão para um arquivo privado da família.</p>
+      <p class="nota">Se for uma criança a jogar, use o email de um adulto da família. O email, o nome e as respostas vão para um arquivo privado de quem organiza o jogo.</p>
       <button class="jogar">Continuar</button>
     </form></section>`);
   const campo = app.querySelector('input');
